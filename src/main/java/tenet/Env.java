@@ -1,5 +1,6 @@
 package tenet;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -14,17 +15,36 @@ public final class Env {
      */
     public boolean eta437 = false;
     private final Env parent;
+    // 0 unknown, 1 ok, 2 failed. Only non-null on root envs so scratch forks stay isolated.
+    private final byte[] primitives;
 
-    public Env() { this.parent = null; }
+    public Env() {
+        this.parent = null;
+        this.primitives = new byte[Primitives.Primitive.values().length];
+    }
 
     private Env(Env parent) {
         this.parent = parent;
         this.quotInitialized = parent.quotInitialized;
         this.eta437 = parent.eta437;
+        this.primitives = null;
     }
 
     /** A scratch environment layered over this one; additions to it do not touch this environment. */
     public Env fork() { return new Env(this); }
+
+    /** Whether a primitive constant or literal type is verified in this environment and safe to shortcut. */
+    public boolean primitiveOk(Primitives.Primitive p) {
+        if (!Primitives.VALIDATE) return true;
+        if (primitives == null) return Primitives.check(this, p);
+        int i = p.ordinal();
+        if (primitives[i] == 0) primitives[i] = (byte) (Primitives.check(this, p) ? 1 : 2);
+        return primitives[i] == 1;
+    }
+
+    private void resetPrimitives() {
+        if (primitives != null) Arrays.fill(primitives, (byte) 0);
+    }
 
     public Decl get(Name n) {
         Decl d = decls.get(n);
@@ -37,6 +57,7 @@ public final class Env {
     public void add(Decl d) {
         if (contains(d.name)) throw new KernelException("already declared: " + d.name);
         decls.put(d.name, d);
+        if (primitives != null && Primitives.affectsCache(d.name)) resetPrimitives();
         if (journal != null) journal.add(d.name);
     }
 
@@ -52,5 +73,6 @@ public final class Env {
         if (journal == null) return;
         for (Name n : journal) decls.remove(n);
         journal.clear();
+        resetPrimitives();
     }
 }

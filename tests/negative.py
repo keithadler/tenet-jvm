@@ -223,13 +223,17 @@ def version_checks():
     return bad
 
 
-def run(recs):
+def run(recs, extra_env=None):
     with tempfile.NamedTemporaryFile("w", suffix=".ndjson", delete=False) as f:
         for r in recs:
             f.write(json.dumps(r, separators=(",", ":")) + "\n")
         path = f.name
     try:
-        p = subprocess.run([LAUNCHER, path], capture_output=True, text=True, timeout=120)
+        env = None
+        if extra_env:
+            env = os.environ.copy()
+            env.update(extra_env)
+        p = subprocess.run([LAUNCHER, path], capture_output=True, text=True, timeout=120, env=env)
         return p.returncode, p.stdout
     finally:
         os.unlink(path)
@@ -278,6 +282,231 @@ POSITIVE = {
 }
 
 
+class ExportBuilder:
+    """Minimal NDJSON 3.1.0 builder starting either empty or from a Nat+Eq prelude."""
+
+    def __init__(self, with_nat_eq=True):
+        if with_nat_eq:
+            self.recs = load()[:101]
+            self.names = {"Nat": 1, "Nat.zero": 2, "Nat.succ": 3, "u": 6, "Eq": 12, "Eq.refl": 20}
+            self.nid, self.lid, self.eid = 23, 4, 73
+            self.nat = 1
+            self.zero = 6
+            self.prop = 37
+            self.type0 = 0
+            self.lzero = 0
+            self.lone = 1
+        else:
+            self.recs = [load()[0]]
+            self.names = {}
+            self.nid, self.lid, self.eid = 1, 1, 0
+            self.lzero = 0
+            self.lone = self.level_succ(0)
+            self.prop = self.sort(self.lzero)
+            self.type0 = self.sort(self.lone)
+
+    def name(self, dotted):
+        if dotted in self.names:
+            return self.names[dotted]
+        pre = 0
+        acc = []
+        for part in dotted.split("."):
+            acc.append(part)
+            key_name = ".".join(acc)
+            if key_name not in self.names:
+                i = self.nid
+                self.nid += 1
+                self.recs.append({"in": i, "str": {"pre": pre, "str": part}})
+                self.names[key_name] = i
+            pre = self.names[key_name]
+        return pre
+
+    def level_param(self, n):
+        i = self.lid
+        self.lid += 1
+        self.recs.append({"il": i, "param": self.name(n)})
+        return i
+
+    def level_succ(self, l):
+        i = self.lid
+        self.lid += 1
+        self.recs.append({"il": i, "succ": l})
+        return i
+
+    def emit_expr(self, body):
+        i = self.eid
+        self.eid += 1
+        body["ie"] = i
+        self.recs.append(body)
+        return i
+
+    def bvar(self, idx):
+        return self.emit_expr({"bvar": idx})
+
+    def sort(self, l):
+        return self.emit_expr({"sort": l})
+
+    def cnst(self, dotted, us=()):
+        return self.emit_expr({"const": {"name": self.name(dotted), "us": list(us)}})
+
+    def app(self, fn, arg):
+        return self.emit_expr({"app": {"fn": fn, "arg": arg}})
+
+    def apps(self, fn, *args):
+        for a in args:
+            fn = self.app(fn, a)
+        return fn
+
+    def lam(self, nm, ty, body, info="default"):
+        return self.emit_expr({"lam": {"binderInfo": info, "body": body, "name": self.name(nm), "type": ty}})
+
+    def pi(self, nm, ty, body, info="default"):
+        return self.emit_expr({"forallE": {"binderInfo": info, "body": body, "name": self.name(nm), "type": ty}})
+
+    def nat_lit(self, n):
+        return self.emit_expr({"natVal": str(n)})
+
+    def str_lit(self, s):
+        return self.emit_expr({"strVal": s})
+
+    def axiom(self, dotted, ty, lps=()):
+        n = self.name(dotted)
+        self.recs.append({"axiom": {"isUnsafe": False, "levelParams": [self.name(p) for p in lps], "name": n, "type": ty}})
+
+    def defn(self, dotted, ty, val):
+        n = self.name(dotted)
+        self.recs.append({"def": {"all": [n], "hints": {"regular": 1}, "levelParams": [], "name": n, "safety": "safe", "type": ty, "value": val}})
+
+    def thm(self, dotted, ty, val):
+        n = self.name(dotted)
+        self.recs.append({"thm": {"all": [n], "levelParams": [], "name": n, "type": ty, "value": val}})
+
+    def empty_inductive(self, dotted, sort_expr):
+        n = self.name(dotted)
+        u = self.name("u")
+        lu = self.level_param("u")
+        sort_u = self.sort(lu)
+        rec = self.name(dotted + ".rec")
+        self_e = self.cnst(dotted)
+        motive_ty = self.pi("x", self_e, sort_u)
+        motive_x = self.app(self.bvar(1), self.bvar(0))
+        rec_ty = self.pi("motive", motive_ty, self.pi("t", self_e, motive_x), "implicit")
+        self.recs.append({"inductive": {
+            "ctors": [],
+            "recs": [{"all": [n], "isUnsafe": False, "k": False, "levelParams": [u], "name": rec,
+                      "numIndices": 0, "numMinors": 0, "numMotives": 1, "numParams": 0, "rules": [], "type": rec_ty}],
+            "types": [{"all": [n], "ctors": [], "isRec": False, "isReflexive": False, "isUnsafe": False,
+                       "levelParams": [], "name": n, "numIndices": 0, "numNested": 0, "numParams": 0, "type": sort_expr}],
+        }})
+
+    def eq_refl(self, ty, u_lvl, lhs, rhs):
+        eq_ty = self.apps(self.cnst("Eq", [u_lvl]), ty, lhs, rhs)
+        refl = self.apps(self.cnst("Eq.refl", [u_lvl]), ty, rhs)
+        return eq_ty, refl
+
+
+def primitive_checks():
+    bad = 0
+    total = 0
+
+    def check(label, recs, want, extra_env=None):
+        nonlocal bad, total
+        total += 1
+        code, out = run(recs, extra_env=extra_env)
+        ok = code == want
+        reason = "" if ok else "  " + next((l for l in out.splitlines() if l.startswith("REJECTED") or l.startswith("ERROR")), out.strip())[:140]
+        print(f"{'ok' if ok else f'WRONG({code})':8} {label}{reason}")
+        bad += not ok
+
+    # 1. Nat.log2 is not natively reduced by Lean's kernel (arena bugs/nat-log2-not-native).
+    for suffix, lhs_arg, rhs_val, want in [
+        ("honest", 8, 0, 0),
+        ("forged", 8, 3, 1),
+    ]:
+        b = ExportBuilder()
+        b.defn("Nat.log2", b.pi("_", b.nat, b.nat), b.lam("n", b.nat, b.zero))
+        ty, pf = b.eq_refl(b.nat, b.lone, b.app(b.cnst("Nat.log2"), b.nat_lit(lhs_arg)), b.nat_lit(rhs_val))
+        b.thm("check", ty, pf)
+        check(f"prim: Nat.log2 {suffix}", b.recs, want)
+
+    # 2. Numeric literals require genuine Nat (Nat := False cannot typecheck `3 : False`).
+    b = ExportBuilder(with_nat_eq=False)
+    b.empty_inductive("False", b.prop)
+    b.defn("Nat", b.prop, b.cnst("False"))
+    b.defn("boom", b.cnst("False"), b.nat_lit(3))
+    check("prim: forged Nat literal type rejected", b.recs, 1)
+    check("prim: forged Nat literal accepted with TENET_NO_PRIMITIVE_CHECK=1", b.recs, 0, {"TENET_NO_PRIMITIVE_CHECK": "1"})
+
+    # 3. Native Nat ops validate equations (Nat.add := fun a _ => a) and sampled ops (Nat.div := fun _ _ => 17).
+    for op_name, ret_idx, true_rhs, fake_rhs in [
+        ("Nat.add", 1, 2, 4),   # returns first arg a (de Bruijn 1)
+        ("Nat.div", None, 17, 3),
+    ]:
+        for rhs, want_normal, want_unchecked, tag in [
+            (true_rhs, 0, 1, "honest"),
+            (fake_rhs, 1, 0, "forged"),
+        ]:
+            b = ExportBuilder()
+            body = b.bvar(ret_idx) if ret_idx is not None else b.nat_lit(17)
+            b.defn(op_name, b.pi("_", b.nat, b.pi("_", b.nat, b.nat)),
+                   b.lam("a", b.nat, b.lam("b", b.nat, body)))
+            arg0, arg1 = (2, 2) if op_name == "Nat.add" else (17, 5)
+            ty, pf = b.eq_refl(b.nat, b.lone, b.apps(b.cnst(op_name), b.nat_lit(arg0), b.nat_lit(arg1)), b.nat_lit(rhs))
+            b.thm("check", ty, pf)
+            check(f"prim: {op_name} {tag}", b.recs, want_normal)
+            check(f"prim: {op_name} {tag} with TENET_NO_PRIMITIVE_CHECK=1", b.recs, want_unchecked, {"TENET_NO_PRIMITIVE_CHECK": "1"})
+
+    # 4. Native Nat predicates returning Bool validate against Bool.true/Bool.false.
+    for rhs_name, want_normal, want_unchecked, tag in [
+        ("Bool.true", 0, 1, "honest"),
+        ("Bool.false", 1, 0, "forged"),
+    ]:
+        b = ExportBuilder()
+        b.axiom("Bool", b.type0)
+        bool_e = b.cnst("Bool")
+        b.axiom("Bool.true", bool_e)
+        b.axiom("Bool.false", bool_e)
+        b.defn("Nat.beq", b.pi("_", b.nat, b.pi("_", b.nat, bool_e)),
+               b.lam("a", b.nat, b.lam("b", b.nat, b.cnst("Bool.true"))))
+        ty, pf = b.eq_refl(bool_e, b.lone, b.apps(b.cnst("Nat.beq"), b.nat_lit(0), b.nat_lit(1)), b.cnst(rhs_name))
+        b.thm("check", ty, pf)
+        check(f"prim: Nat.beq {tag}", b.recs, want_normal)
+        check(f"prim: Nat.beq {tag} with TENET_NO_PRIMITIVE_CHECK=1", b.recs, want_unchecked, {"TENET_NO_PRIMITIVE_CHECK": "1"})
+
+    # 5. String literals validate String and expansion constants (Char.ofNat, List, String.ofList).
+    for honest_char, forge_string_prop, want_normal, want_unchecked, label in [
+        (True, False, 0, 0, "honest String literal"),
+        (False, False, 1, 0, "forged Char.ofNat"),
+        (True, True, 1, 0, "forged String := False"),
+    ]:
+        b = ExportBuilder()
+        if forge_string_prop:
+            b.empty_inductive("False", b.prop)
+            b.defn("String", b.prop, b.cnst("False"))
+            b.defn("boom", b.cnst("False"), b.str_lit("ab"))
+        else:
+            b.axiom("Char", b.type0)
+            char_e = b.cnst("Char")
+            b.axiom("Char.ofNat", b.pi("_", b.nat if honest_char else char_e, char_e))
+            u = "su"
+            lu = b.level_param(u)
+            type_u = b.sort(b.level_succ(lu))
+            b.axiom("List", b.pi("_", type_u, type_u), [u])
+            list_a = b.app(b.cnst("List", [lu]), b.bvar(0))
+            b.axiom("List.nil", b.pi("a", type_u, list_a, "implicit"), [u])
+            b.axiom("List.cons", b.pi("a", type_u, b.pi("_", b.bvar(0), b.pi("_", b.app(b.cnst("List", [lu]), b.bvar(1)), b.app(b.cnst("List", [lu]), b.bvar(2)))), "implicit"), [u])
+            b.empty_inductive("String", b.type0)
+            str_e = b.cnst("String")
+            list_char = b.app(b.cnst("List", [b.lzero]), char_e)
+            b.axiom("String.ofList", b.pi("_", list_char, str_e))
+            b.defn("s", str_e, b.str_lit("ab"))
+        check(f"prim: {label}", b.recs, want_normal)
+        if not honest_char or forge_string_prop:
+            check(f"prim: {label} with TENET_NO_PRIMITIVE_CHECK=1", b.recs, want_unchecked, {"TENET_NO_PRIMITIVE_CHECK": "1"})
+
+    return bad, total
+
+
 def main():
     bad = 0
     code, out = run(load())
@@ -297,7 +526,9 @@ def main():
         bad += code != 1
     bad += input_checks()
     bad += version_checks()
-    print(f"\n{len(MUTANTS)} mutants, {len(POSITIVE)} must-accept exports, 6 malformed inputs and {len(VERSIONED) + 2} version and closedness checks, {bad} problem(s)")
+    prim_bad, prim_total = primitive_checks()
+    bad += prim_bad
+    print(f"\n{len(MUTANTS)} mutants, {len(POSITIVE)} must-accept exports, 6 malformed inputs, {len(VERSIONED) + 2} version and closedness checks, {prim_total} primitive/Nat.log2 checks, {bad} problem(s)")
     sys.exit(1 if bad else 0)
 
 

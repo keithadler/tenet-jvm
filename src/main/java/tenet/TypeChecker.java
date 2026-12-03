@@ -49,8 +49,16 @@ public final class TypeChecker {
     private Set<List<Expr>> neqCache = new HashSet<>();
     /** Whether failures are cached (see {@link #neqCache}); off with TENET_NO_FAILURE_CACHE set. */
     boolean cacheFailures = System.getenv("TENET_NO_FAILURE_CACHE") == null;
+    private final boolean skipPrimitives;
 
-    public TypeChecker(Env env) { this.env = env; }
+    public TypeChecker(Env env) { this(env, false); }
+
+    TypeChecker(Env env, boolean skipPrimitives) {
+        this.env = env;
+        this.skipPrimitives = skipPrimitives;
+    }
+
+    private boolean shortcut(Primitives.Primitive p) { return !skipPrimitives && env.primitiveOk(p); }
 
     private static Map<Expr, Expr> fresh(Map<Expr, Expr> m) {
         if (m.size() > 256) return new HashMap<>();
@@ -133,8 +141,18 @@ public final class TypeChecker {
             case LAM: r = inferLambda(e, inferOnly); break;
             case PI: r = inferPi(e, inferOnly); break;
             case LET: r = inferLet((Expr.Let) e, inferOnly); break;
-            case NAT: r = Expr.cnst(Names.NAT, List.of()); break;
-            case STR: r = Expr.cnst(Names.STRING, List.of()); break;
+            case NAT:
+                if (!skipPrimitives && !env.primitiveOk(Primitives.Primitive.NAT_LITERAL_TYPE)) {
+                    throw new KernelException("a numeric literal requires Nat to be the two-constructor inductive type");
+                }
+                r = Expr.cnst(Names.NAT, List.of());
+                break;
+            case STR:
+                if (!skipPrimitives && !env.primitiveOk(Primitives.Primitive.STRING_LITERAL_TYPE)) {
+                    throw new KernelException("a string literal requires String to be reachable from Char and List");
+                }
+                r = Expr.cnst(Names.STRING, List.of());
+                break;
             default: r = inferProj((Expr.Proj) e, inferOnly);
         }
         (inferOnly ? inferOnlyCache : inferCheckedCache).put(e, r);
@@ -352,7 +370,9 @@ public final class TypeChecker {
 
     private Expr reduceProj(Expr.Proj p, boolean cheapRec, boolean cheapProj) {
         Expr c = cheapProj ? whnfCore(p.struct, cheapRec, cheapProj) : whnf(p.struct);
-        if (c.kind == Expr.Kind.STR) c = whnf(strLitToCtor(((Expr.StrLit) c).val));
+        if (c.kind == Expr.Kind.STR && shortcut(Primitives.Primitive.STRING_LITERAL_TYPE)) {
+            c = whnf(strLitToCtor(((Expr.StrLit) c).val));
+        }
         Expr fn = c.getAppFn();
         if (fn.kind != Expr.Kind.CONST) return null;
         Decl d = env.get(((Expr.Const) fn).name);
@@ -408,9 +428,11 @@ public final class TypeChecker {
         // needs from it is supplied by rule K above or by eta below.
         if (!env.eta437 || !isPropType(infer(major, true)))
             major = cheapRec ? whnfCore(major, cheapRec, cheapProj) : whnf(major);
-        if (major.kind == Expr.Kind.NAT) major = natLitToCtor(((Expr.NatLit) major).val);
-        else if (major.kind == Expr.Kind.STR) major = whnf(strLitToCtor(((Expr.StrLit) major).val));
-        else major = toCtorWhenStructure(rec, major);
+        if (major.kind == Expr.Kind.NAT && env.primitiveOk(Primitives.Primitive.NAT_LITERAL_TYPE)) {
+            major = natLitToCtor(((Expr.NatLit) major).val);
+        } else if (major.kind == Expr.Kind.STR && shortcut(Primitives.Primitive.STRING_LITERAL_TYPE)) {
+            major = whnf(strLitToCtor(((Expr.StrLit) major).val));
+        } else major = toCtorWhenStructure(rec, major);
         Expr mfn = major.getAppFn();
         if (mfn.kind != Expr.Kind.CONST) return null;
         Decl.RecRule rule = null;
@@ -567,27 +589,27 @@ public final class TypeChecker {
     private static final int MAX_SHIFT = 1 << 24;
 
     static {
-        NAT_BIN.put(Name.of("Nat.add"), BigInteger::add);
-        NAT_BIN.put(Name.of("Nat.sub"), (a, b) -> a.compareTo(b) <= 0 ? BigInteger.ZERO : a.subtract(b));
-        NAT_BIN.put(Name.of("Nat.mul"), BigInteger::multiply);
-        NAT_BIN.put(Name.of("Nat.div"), (a, b) -> b.signum() == 0 ? BigInteger.ZERO : a.divide(b));
-        NAT_BIN.put(Name.of("Nat.mod"), (a, b) -> b.signum() == 0 ? a : a.mod(b));
-        NAT_BIN.put(Name.of("Nat.gcd"), BigInteger::gcd);
-        NAT_BIN.put(Name.of("Nat.land"), BigInteger::and);
-        NAT_BIN.put(Name.of("Nat.lor"), BigInteger::or);
-        NAT_BIN.put(Name.of("Nat.xor"), BigInteger::xor);
-        NAT_BIN.put(Name.of("Nat.shiftLeft"), (a, b) -> {
+        NAT_BIN.put(Names.NAT_ADD, BigInteger::add);
+        NAT_BIN.put(Names.NAT_SUB, (a, b) -> a.compareTo(b) <= 0 ? BigInteger.ZERO : a.subtract(b));
+        NAT_BIN.put(Names.NAT_MUL, BigInteger::multiply);
+        NAT_BIN.put(Names.NAT_DIV, (a, b) -> b.signum() == 0 ? BigInteger.ZERO : a.divide(b));
+        NAT_BIN.put(Names.NAT_MOD, (a, b) -> b.signum() == 0 ? a : a.mod(b));
+        NAT_BIN.put(Names.NAT_GCD, BigInteger::gcd);
+        NAT_BIN.put(Names.NAT_LAND, BigInteger::and);
+        NAT_BIN.put(Names.NAT_LOR, BigInteger::or);
+        NAT_BIN.put(Names.NAT_XOR, BigInteger::xor);
+        NAT_BIN.put(Names.NAT_SHIFT_LEFT, (a, b) -> {
             if (a.signum() == 0) return BigInteger.ZERO;   // 0 <<< n = 0 for every n, however large (arena bugs/nat-shift-huge)
             if (b.compareTo(BigInteger.valueOf(MAX_SHIFT)) > 0) return null;
             return a.shiftLeft(b.intValue());
         });
-        NAT_BIN.put(Name.of("Nat.shiftRight"), (a, b) -> b.compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0 ? BigInteger.ZERO : a.shiftRight(b.intValue()));
-        NAT_BIN.put(Name.of("Nat.pow"), (a, b) -> {
+        NAT_BIN.put(Names.NAT_SHIFT_RIGHT, (a, b) -> b.compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0 ? BigInteger.ZERO : a.shiftRight(b.intValue()));
+        NAT_BIN.put(Names.NAT_POW, (a, b) -> {
             if (b.compareTo(BigInteger.valueOf(MAX_SHIFT)) > 0) return null;
             return a.pow(b.intValue());
         });
-        NAT_PRED.put(Name.of("Nat.beq"), (a, b) -> a.equals(b));
-        NAT_PRED.put(Name.of("Nat.ble"), (a, b) -> a.compareTo(b) <= 0);
+        NAT_PRED.put(Names.NAT_BEQ, (a, b) -> a.equals(b));
+        NAT_PRED.put(Names.NAT_BLE, (a, b) -> a.compareTo(b) <= 0);
     }
 
     private static boolean isNatZero(Expr e) {
@@ -608,23 +630,20 @@ public final class TypeChecker {
      * caller in lazyDeltaReduction, where it is a heuristic about what to try first.
      */
     private Expr reduceNat(Expr e) {
-        if (e.kind != Expr.Kind.APP) return null;
+        if (skipPrimitives || e.kind != Expr.Kind.APP) return null;
         Expr f = e.getAppFn();
         if (f.kind != Expr.Kind.CONST) return null;
-        Name n = ((Expr.Const) f).name;
+        Expr.Const fc = (Expr.Const) f;
+        if (!fc.levels.isEmpty()) return null;
+        Name n = fc.name;
+        Primitives.Primitive prim = Primitives.forNatOp(n);
+        if (prim == null || !shortcut(prim)) return null;
         int nargs = e.getAppNumArgs();
         if (nargs == 1) {
+            if (!n.equals(Names.NAT_SUCC)) return null;
             Expr arg = ((Expr.App) e).arg;
-            if (n.equals(Names.NAT_SUCC)) {
-                BigInteger v = natValue(arg);
-                return v == null ? null : Expr.nat(v.add(BigInteger.ONE));
-            }
-            if (n.equals(Name.of("Nat.log2"))) {
-                BigInteger v = natValue(arg);
-                if (v == null) return null;
-                return Expr.nat(v.signum() == 0 ? 0 : v.bitLength() - 1);
-            }
-            return null;
+            BigInteger v = natValue(arg);
+            return v == null ? null : Expr.nat(v.add(BigInteger.ONE));
         }
         if (nargs != 2) return null;
         BinaryOperator<BigInteger> op = NAT_BIN.get(n);
@@ -703,7 +722,13 @@ public final class TypeChecker {
         int r = quickIsDefEq(t, s);
         if (r != UNDEF) return r == TRUE;
 
-        if (!t.hasFVar && s.isConstOf(Names.BOOL_TRUE) && whnf(t).isConstOf(Names.BOOL_TRUE)) return true;
+        if (!t.hasFVar && s.isConstOf(Names.BOOL_TRUE)) {
+            Expr wt = whnf(t);
+            if (wt.isConstOf(Names.BOOL_TRUE)
+                    && levelsEquiv(((Expr.Const) s).levels, ((Expr.Const) wt).levels)) {
+                return true;
+            }
+        }
 
         // Lean 4.37 (lean4#15103) asks about proof irrelevance before normalizing either side, so that a proof is
         // never reduced here; earlier kernels ask after.
@@ -824,6 +849,7 @@ public final class TypeChecker {
     }
 
     private int tryStringLitExpansion(Expr t, Expr s) {
+        if (!shortcut(Primitives.Primitive.STRING_LITERAL_TYPE)) return UNDEF;
         if (t.kind == Expr.Kind.STR && s.kind == Expr.Kind.APP && s.getAppFn().isConstOf(stringBuilderName()))
             return isDefEqCore(strLitToCtor(((Expr.StrLit) t).val), s) ? TRUE : FALSE;
         if (s.kind == Expr.Kind.STR && t.kind == Expr.Kind.APP && t.getAppFn().isConstOf(stringBuilderName()))
@@ -853,6 +879,7 @@ public final class TypeChecker {
     }
 
     private int isDefEqOffsetNat(Expr t, Expr s) {
+        if (!env.primitiveOk(Primitives.Primitive.NAT_LITERAL_TYPE)) return UNDEF;
         if (isNatZero(t) && isNatZero(s)) return TRUE;
         Expr pt = natPred(t), ps = natPred(s);
         if (pt != null && ps != null) return isDefEqCore(pt, ps) ? TRUE : FALSE;
@@ -979,7 +1006,9 @@ public final class TypeChecker {
     }
 
     private Expr reduceProjCore(Expr c, int idx) {
-        if (c.kind == Expr.Kind.STR) c = whnf(strLitToCtor(((Expr.StrLit) c).val));
+        if (c.kind == Expr.Kind.STR && shortcut(Primitives.Primitive.STRING_LITERAL_TYPE)) {
+            c = whnf(strLitToCtor(((Expr.StrLit) c).val));
+        }
         Expr fn = c.getAppFn();
         if (fn.kind != Expr.Kind.CONST) return null;
         Decl d = env.get(((Expr.Const) fn).name);
