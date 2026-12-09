@@ -278,6 +278,191 @@ POSITIVE = {
 }
 
 
+def nested_ctor_checks():
+    """Ignored nested constructor arguments must be typechecked in ctor scope (not dropped unseen)."""
+    def build(variant):
+        recs = [{"meta": {"format": {"version": "3.1.0"}, "lean": {"version": "4.36.0"}}}]
+        names, exprs, lvls = {}, {}, {}
+
+        def nm(s):
+            if s in names:
+                return names[s]
+            if "." in s:
+                pre_s, leaf = s.rsplit(".", 1)
+                pre = nm(pre_s)
+            else:
+                pre, leaf = 0, s
+            i = len(names) + 1
+            names[s] = i
+            recs.append({"in": i, "str": {"pre": pre, "str": leaf}})
+            return i
+
+        def ex(k, v):
+            key_t = (k, json.dumps(v, sort_keys=True))
+            if key_t not in exprs:
+                i = len(exprs)
+                exprs[key_t] = i
+                recs.append({"ie": i, k: v})
+            return exprs[key_t]
+
+        l1 = 1
+        recs.append({"il": l1, "succ": 0})
+        u_nm = nm("u")
+        lu = 2
+        recs.append({"il": lu, "param": u_nm})
+        sort0 = ex("sort", 0)
+        sort1 = ex("sort", l1)
+        sortu = ex("sort", lu)
+        A = nm("A")
+        B = nm("B")
+        a_nm = nm("a")
+        t_nm = nm("t")
+        motive = nm("motive")
+        m1 = nm("motive_1")
+        m2 = nm("motive_2")
+        ih = nm("ih")
+        bvar0 = ex("bvar", 0)
+        bvar1 = ex("bvar", 1)
+        bvar2 = ex("bvar", 2)
+        bvar3 = ex("bvar", 3)
+        bvar4 = ex("bvar", 4)
+        bvar5 = ex("bvar", 5)
+
+        if variant == "honest_ctor":
+            Box = nm("Box")
+            Box_mk = nm("Box.mk")
+            Box_rec = nm("Box.rec")
+            Box_c = ex("const", {"name": Box, "us": []})
+            box_ty = ex("forallE", {"binderInfo": "default", "body": ex("forallE", {"binderInfo": "default", "body": sort1, "name": a_nm, "type": bvar0}), "name": A, "type": sort1})
+            box_mk_ty = ex("forallE", {"binderInfo": "implicit", "body": ex("forallE", {"binderInfo": "implicit", "body": ex("app", {"arg": bvar0, "fn": ex("app", {"arg": bvar1, "fn": Box_c})}), "name": a_nm, "type": bvar0}), "name": A, "type": sort1})
+            box_target = ex("app", {"arg": bvar0, "fn": ex("app", {"arg": bvar1, "fn": Box_c})})
+            box_mk_c = ex("const", {"name": Box_mk, "us": []})
+            box_mk_app = ex("app", {"arg": bvar1, "fn": ex("app", {"arg": bvar2, "fn": box_mk_c})})
+            box_motive_ty = ex("forallE", {"binderInfo": "default", "body": sortu, "name": t_nm, "type": box_target})
+            box_rec_ty = ex("forallE", {"binderInfo": "implicit", "body": ex("forallE", {"binderInfo": "implicit", "body": ex("forallE", {"binderInfo": "implicit", "body": ex("forallE", {"binderInfo": "default", "body": ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": bvar0, "fn": bvar2}), "name": t_nm, "type": ex("app", {"arg": bvar2, "fn": ex("app", {"arg": bvar3, "fn": Box_c})})}), "name": nm("mk"), "type": ex("app", {"arg": box_mk_app, "fn": bvar0})}), "name": motive, "type": box_motive_ty}), "name": a_nm, "type": bvar0}), "name": A, "type": sort1})
+            box_rec_rhs = ex("lam", {"binderInfo": "implicit", "body": ex("lam", {"binderInfo": "implicit", "body": ex("lam", {"binderInfo": "implicit", "body": ex("lam", {"binderInfo": "default", "body": bvar0, "name": nm("mk"), "type": ex("app", {"arg": box_mk_app, "fn": bvar0})}), "name": motive, "type": box_motive_ty}), "name": a_nm, "type": bvar0}), "name": A, "type": sort1})
+            recs.append({"inductive": {"types": [{"all": [Box], "ctors": [Box_mk], "isRec": False, "isReflexive": False, "isUnsafe": False, "levelParams": [], "name": Box, "numIndices": 0, "numNested": 0, "numParams": 2, "type": box_ty}], "ctors": [{"cidx": 0, "induct": Box, "isUnsafe": False, "levelParams": [], "name": Box_mk, "numFields": 0, "numParams": 2, "type": box_mk_ty}], "recs": [{"all": [Box], "isUnsafe": False, "k": False, "levelParams": [u_nm], "name": Box_rec, "numIndices": 0, "numMinors": 1, "numMotives": 1, "numParams": 2, "rules": [{"ctor": Box_mk, "nfields": 0, "rhs": box_rec_rhs}], "type": box_rec_ty}]}})
+
+            E = nm("E")
+            E_base = nm("E.base")
+            E_mk = nm("E.mk")
+            E_rec = nm("E.rec")
+            E_rec1 = nm("E.rec_1")
+            E_c = ex("const", {"name": E, "us": []})
+            E_base_c = ex("const", {"name": E_base, "us": []})
+            box_E_base = ex("app", {"arg": E_base_c, "fn": ex("app", {"arg": E_c, "fn": Box_c})})
+            e_mk_ty = ex("forallE", {"binderInfo": "default", "body": E_c, "name": nm("x"), "type": box_E_base})
+            m1_ty = ex("forallE", {"binderInfo": "default", "body": sortu, "name": t_nm, "type": E_c})
+            m2_ty = ex("forallE", {"binderInfo": "default", "body": sortu, "name": t_nm, "type": box_E_base})
+            minor_base_ty = ex("app", {"arg": E_base_c, "fn": bvar1})
+            box_mk_E_base = ex("app", {"arg": E_base_c, "fn": ex("app", {"arg": E_c, "fn": box_mk_c})})
+            minor_mk2_ty = ex("app", {"arg": box_mk_E_base, "fn": bvar2})
+            minor_mk1_ty = ex("forallE", {"binderInfo": "default", "body": ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": ex("app", {"arg": bvar1, "fn": ex("const", {"name": E_mk, "us": []})}), "fn": bvar4}), "name": ih, "type": ex("app", {"arg": bvar0, "fn": bvar2})}), "name": nm("x"), "type": box_E_base})
+
+            def wrap_rec(is_pi, tail):
+                f = "forallE" if is_pi else "lam"
+                i0 = "implicit" if is_pi else "default"
+                t4 = ex(f, {"binderInfo": "default", "body": tail, "name": nm("mk_1"), "type": minor_mk2_ty})
+                t3 = ex(f, {"binderInfo": "default", "body": t4, "name": nm("mk"), "type": minor_mk1_ty})
+                t2 = ex(f, {"binderInfo": "default", "body": t3, "name": nm("base"), "type": minor_base_ty})
+                t1 = ex(f, {"binderInfo": i0, "body": t2, "name": m2, "type": m2_ty})
+                return ex(f, {"binderInfo": i0, "body": t1, "name": m1, "type": m1_ty})
+
+            e_rec_ty = wrap_rec(True, ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": bvar0, "fn": ex("bvar", 5)}), "name": t_nm, "type": E_c}))
+            e_rec1_ty = wrap_rec(True, ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": bvar0, "fn": ex("bvar", 4)}), "name": t_nm, "type": box_E_base}))
+            e_rec_base_rhs = wrap_rec(False, bvar2)
+            e_rec_mk_rhs = wrap_rec(False, ex("lam", {"binderInfo": "default", "body": ex("app", {"arg": ex("app", {"arg": bvar0, "fn": ex("app", {"arg": bvar1, "fn": ex("app", {"arg": bvar2, "fn": ex("app", {"arg": bvar3, "fn": ex("app", {"arg": bvar4, "fn": ex("app", {"arg": bvar5, "fn": ex("const", {"name": E_rec1, "us": [lu]})})})})})})}), "fn": ex("app", {"arg": bvar0, "fn": bvar2})}), "name": nm("x"), "type": box_E_base}))
+            e_rec1_rhs = wrap_rec(False, bvar0)
+            recs.append({"inductive": {
+                "types": [{"all": [E], "ctors": [E_base, E_mk], "isRec": True, "isReflexive": False, "isUnsafe": False, "levelParams": [], "name": E, "numIndices": 0, "numNested": 1, "numParams": 0, "type": sort1}],
+                "ctors": [
+                    {"cidx": 0, "induct": E, "isUnsafe": False, "levelParams": [], "name": E_base, "numFields": 0, "numParams": 0, "type": E_c},
+                    {"cidx": 1, "induct": E, "isUnsafe": False, "levelParams": [], "name": E_mk, "numFields": 1, "numParams": 0, "type": e_mk_ty},
+                ],
+                "recs": [
+                    {"all": [E], "isUnsafe": False, "k": False, "levelParams": [u_nm], "name": E_rec, "numIndices": 0, "numMinors": 3, "numMotives": 2, "numParams": 0, "rules": [{"ctor": E_base, "nfields": 0, "rhs": e_rec_base_rhs}, {"ctor": E_mk, "nfields": 1, "rhs": e_rec_mk_rhs}], "type": e_rec_ty},
+                    {"all": [E], "isUnsafe": False, "k": False, "levelParams": [u_nm], "name": E_rec1, "numIndices": 0, "numMinors": 3, "numMotives": 2, "numParams": 0, "rules": [{"ctor": Box_mk, "nfields": 0, "rhs": e_rec1_rhs}], "type": e_rec1_ty},
+                ],
+            }})
+            return recs
+
+        Ign = nm("Ign")
+        Ign_mk = nm("Ign.mk")
+        Ign_rec = nm("Ign.rec")
+        Ign_c = ex("const", {"name": Ign, "us": []})
+        ign_ty = ex("forallE", {"binderInfo": "default", "body": ex("forallE", {"binderInfo": "default", "body": sort1, "name": B, "type": sort1}), "name": A, "type": sort1})
+        ign_target = ex("app", {"arg": bvar0, "fn": ex("app", {"arg": bvar1, "fn": Ign_c})})
+        ign_mk_c = ex("const", {"name": Ign_mk, "us": []})
+        ign_mk_ty = ex("forallE", {"binderInfo": "implicit", "body": ex("forallE", {"binderInfo": "implicit", "body": ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": bvar1, "fn": ex("app", {"arg": bvar2, "fn": Ign_c})}), "name": nm("b"), "type": bvar0}), "name": B, "type": sort1}), "name": A, "type": sort1})
+        ign_motive_ty = ex("forallE", {"binderInfo": "default", "body": sortu, "name": t_nm, "type": ign_target})
+        ign_mk_b_app = ex("app", {"arg": bvar0, "fn": ex("app", {"arg": bvar2, "fn": ex("app", {"arg": bvar3, "fn": ign_mk_c})})})
+        ign_minor_ty = ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": ign_mk_b_app, "fn": bvar1}), "name": nm("b"), "type": bvar1})
+        ign_rec_ty = ex("forallE", {"binderInfo": "implicit", "body": ex("forallE", {"binderInfo": "implicit", "body": ex("forallE", {"binderInfo": "implicit", "body": ex("forallE", {"binderInfo": "default", "body": ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": bvar0, "fn": bvar2}), "name": t_nm, "type": ex("app", {"arg": bvar2, "fn": ex("app", {"arg": bvar3, "fn": Ign_c})})}), "name": nm("mk"), "type": ign_minor_ty}), "name": motive, "type": ign_motive_ty}), "name": B, "type": sort1}), "name": A, "type": sort1})
+        ign_rec_rhs = ex("lam", {"binderInfo": "implicit", "body": ex("lam", {"binderInfo": "implicit", "body": ex("lam", {"binderInfo": "implicit", "body": ex("lam", {"binderInfo": "default", "body": ex("lam", {"binderInfo": "default", "body": ex("app", {"arg": bvar0, "fn": bvar1}), "name": nm("b"), "type": bvar2}), "name": nm("mk"), "type": ign_minor_ty}), "name": motive, "type": ign_motive_ty}), "name": B, "type": sort1}), "name": A, "type": sort1})
+        recs.append({"inductive": {"types": [{"all": [Ign], "ctors": [Ign_mk], "isRec": False, "isReflexive": False, "isUnsafe": False, "levelParams": [], "name": Ign, "numIndices": 0, "numNested": 0, "numParams": 2, "type": ign_ty}], "ctors": [{"cidx": 0, "induct": Ign, "isUnsafe": False, "levelParams": [], "name": Ign_mk, "numFields": 1, "numParams": 2, "type": ign_mk_ty}], "recs": [{"all": [Ign], "isUnsafe": False, "k": False, "levelParams": [u_nm], "name": Ign_rec, "numIndices": 0, "numMinors": 1, "numMotives": 1, "numParams": 2, "rules": [{"ctor": Ign_mk, "nfields": 1, "rhs": ign_rec_rhs}], "type": ign_rec_ty}]}})
+
+        T = nm("T")
+        T_leaf = nm("T.leaf")
+        T_node = nm("T.node")
+        T_rec = nm("T.rec")
+        T_rec1 = nm("T.rec_1")
+        T_c = ex("const", {"name": T, "us": []})
+        ignored_arg = {
+            "honest_param": T_c,
+            "ill_typed_param": ex("const", {"name": T_leaf, "us": []}),
+            "rec_in_param": ex("const", {"name": T_rec, "us": [0]}),
+        }[variant]
+        ign_T = ex("app", {"arg": T_c, "fn": ex("app", {"arg": ignored_arg, "fn": Ign_c})})
+        t_node_ty = ex("forallE", {"binderInfo": "default", "body": T_c, "name": nm("x"), "type": ign_T})
+        m1_ty = ex("forallE", {"binderInfo": "default", "body": sortu, "name": t_nm, "type": T_c})
+        m2_ty = ex("forallE", {"binderInfo": "default", "body": sortu, "name": t_nm, "type": ign_T})
+        minor_leaf_ty = ex("app", {"arg": ex("const", {"name": T_leaf, "us": []}), "fn": bvar1})
+        minor_node_ty = ex("forallE", {"binderInfo": "default", "body": ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": ex("app", {"arg": bvar1, "fn": ex("const", {"name": T_node, "us": []})}), "fn": bvar4}), "name": ih, "type": ex("app", {"arg": bvar0, "fn": bvar2})}), "name": nm("x"), "type": ign_T})
+        minor_mk2_ty = ex("forallE", {"binderInfo": "default", "body": ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": ex("app", {"arg": bvar1, "fn": ex("app", {"arg": T_c, "fn": ex("app", {"arg": ignored_arg, "fn": ign_mk_c})})}), "fn": bvar4}), "name": ih, "type": ex("app", {"arg": bvar0, "fn": bvar4})}), "name": nm("b"), "type": T_c})
+
+        def wrap_t_rec(is_pi, tail):
+            f = "forallE" if is_pi else "lam"
+            i0 = "implicit" if is_pi else "default"
+            t4 = ex(f, {"binderInfo": "default", "body": tail, "name": nm("mk"), "type": minor_mk2_ty})
+            t3 = ex(f, {"binderInfo": "default", "body": t4, "name": nm("node"), "type": minor_node_ty})
+            t2 = ex(f, {"binderInfo": "default", "body": t3, "name": nm("leaf"), "type": minor_leaf_ty})
+            t1 = ex(f, {"binderInfo": i0, "body": t2, "name": m2, "type": m2_ty})
+            return ex(f, {"binderInfo": i0, "body": t1, "name": m1, "type": m1_ty})
+
+        t_rec_ty = wrap_t_rec(True, ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": bvar0, "fn": ex("bvar", 5)}), "name": t_nm, "type": T_c}))
+        t_rec1_ty = wrap_t_rec(True, ex("forallE", {"binderInfo": "default", "body": ex("app", {"arg": bvar0, "fn": ex("bvar", 4)}), "name": t_nm, "type": ign_T}))
+        t_rec_leaf_rhs = wrap_t_rec(False, bvar2)
+        t_rec_node_rhs = wrap_t_rec(False, ex("lam", {"binderInfo": "default", "body": ex("app", {"arg": ex("app", {"arg": bvar0, "fn": ex("app", {"arg": bvar1, "fn": ex("app", {"arg": bvar2, "fn": ex("app", {"arg": bvar3, "fn": ex("app", {"arg": bvar4, "fn": ex("app", {"arg": bvar5, "fn": ex("const", {"name": T_rec1, "us": [lu]})})})})})})}), "fn": ex("app", {"arg": bvar0, "fn": bvar2})}), "name": nm("x"), "type": ign_T}))
+        t_rec1_rhs = wrap_t_rec(False, ex("lam", {"binderInfo": "default", "body": ex("app", {"arg": ex("app", {"arg": bvar0, "fn": ex("app", {"arg": bvar1, "fn": ex("app", {"arg": bvar2, "fn": ex("app", {"arg": bvar3, "fn": ex("app", {"arg": bvar4, "fn": ex("app", {"arg": bvar5, "fn": ex("const", {"name": T_rec, "us": [lu]})})})})})})}), "fn": ex("app", {"arg": bvar0, "fn": bvar1})}), "name": nm("b"), "type": T_c}))
+        recs.append({"inductive": {
+            "types": [{"all": [T], "ctors": [T_leaf, T_node], "isRec": True, "isReflexive": False, "isUnsafe": False, "levelParams": [], "name": T, "numIndices": 0, "numNested": 1, "numParams": 0, "type": sort1}],
+            "ctors": [
+                {"cidx": 0, "induct": T, "isUnsafe": False, "levelParams": [], "name": T_leaf, "numFields": 0, "numParams": 0, "type": T_c},
+                {"cidx": 1, "induct": T, "isUnsafe": False, "levelParams": [], "name": T_node, "numFields": 1, "numParams": 0, "type": t_node_ty},
+            ],
+            "recs": [
+                {"all": [T], "isUnsafe": False, "k": False, "levelParams": [u_nm], "name": T_rec, "numIndices": 0, "numMinors": 3, "numMotives": 2, "numParams": 0, "rules": [{"ctor": T_leaf, "nfields": 0, "rhs": t_rec_leaf_rhs}, {"ctor": T_node, "nfields": 1, "rhs": t_rec_node_rhs}], "type": t_rec_ty},
+                {"all": [T], "isUnsafe": False, "k": False, "levelParams": [u_nm], "name": T_rec1, "numIndices": 0, "numMinors": 3, "numMotives": 2, "numParams": 0, "rules": [{"ctor": Ign_mk, "nfields": 1, "rhs": t_rec1_rhs}], "type": t_rec1_ty},
+            ],
+        }})
+        return recs
+
+    bad = 0
+    cases = [
+        ("honest_ctor", "nested: honest earlier ctor in ignored param", 0, None),
+        ("honest_param", "nested: honest type in ignored param", 0, None),
+        ("ill_typed_param", "nested: ill-typed term in ignored param", 1, "REJECTED inductive T:"),
+        ("rec_in_param", "nested: T.rec in ignored param", 1, "unknown constant T.rec"),
+    ]
+    for variant, label, want, expect_msg in cases:
+        code, out = run(build(variant))
+        ok = code == want and (expect_msg is None or expect_msg in out)
+        reason = "" if ok else "  " + out.strip()[:120]
+        print(f"{'ok' if ok else f'WRONG({code})':8} {label}{reason}")
+        bad += not ok
+    return bad
+
+
 def main():
     bad = 0
     code, out = run(load())
@@ -297,7 +482,8 @@ def main():
         bad += code != 1
     bad += input_checks()
     bad += version_checks()
-    print(f"\n{len(MUTANTS)} mutants, {len(POSITIVE)} must-accept exports, 6 malformed inputs and {len(VERSIONED) + 2} version and closedness checks, {bad} problem(s)")
+    bad += nested_ctor_checks()
+    print(f"\n{len(MUTANTS)} mutants, {len(POSITIVE)} must-accept exports, 6 malformed inputs, {len(VERSIONED) + 2} version/closedness and 4 nested ctor checks, {bad} problem(s)")
     sys.exit(1 if bad else 0)
 
 

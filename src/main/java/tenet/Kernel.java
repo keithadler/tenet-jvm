@@ -210,6 +210,28 @@ public final class Kernel {
         if (nctors != b.ctors.size()) throw new KernelException("export contains constructors that no inductive type lists");
         IndSpec spec = new IndSpec(first.levelParams, first.numParams, first.isUnsafe, stypes);
 
+        // 1b. validate original inductive types and constructors before nested elimination drops ignored arguments
+        int safetyRank = TypeChecker.rank(first);
+        tc.begin(first.levelParams, safetyRank);
+        checkLParams(first.levelParams);
+        for (Decl.Inductive t : b.types) {
+            if (env.contains(t.name)) throw new KernelException("already declared: " + t.name);
+            tc.ensureSort(tc.check(t.type()), t.type());
+        }
+        Env origEnv = env.fork();
+        for (Decl.Inductive t : b.types) origEnv.add(t);
+        TypeChecker origTc = new TypeChecker(origEnv);
+        origTc.cacheFailures = tc.cacheFailures;
+        for (Decl.Inductive t : b.types) {
+            for (Name cn : t.ctors) {
+                Decl.Ctor c = null;
+                for (Decl.Ctor x : b.ctors) if (x.name.equals(cn)) c = x;
+                origTc.begin(first.levelParams, safetyRank);
+                origTc.ensureSort(origTc.check(c.type()), c.type());
+                origEnv.add(c);
+            }
+        }
+
         // 2. eliminate nested occurrences, 3. check and generate in a scratch environment
         tc.begin(first.levelParams, TypeChecker.rank(first));
         NestedInductive nested = new NestedInductive(env, tc, spec);
@@ -270,7 +292,24 @@ public final class Kernel {
             }
         }
 
-        // 5. everything matched: the exported declarations are now known to be exactly what the kernel derives
+        // 5. verify restored recursor types and rule RHSs against the real environment before committing
+        Env recEnv = env.fork();
+        for (Decl.Inductive t : b.types) recEnv.add(t);
+        for (Decl.Ctor c : b.ctors) recEnv.add(c);
+        TypeChecker recTc = new TypeChecker(recEnv);
+        recTc.cacheFailures = tc.cacheFailures;
+        for (Decl.Recursor r : b.recs) {
+            recTc.begin(r.levelParams, safetyRank);
+            checkLParams(r.levelParams);
+            recTc.ensureSort(recTc.check(r.type()), r.type());
+        }
+        for (Decl.Recursor r : b.recs) recEnv.add(r);
+        for (Decl.Recursor r : b.recs) {
+            recTc.begin(r.levelParams, safetyRank);
+            for (Decl.RecRule rr : r.rules) recTc.check(rr.rhs());
+        }
+
+        // 6. everything matched: the exported declarations are now known to be exactly what the kernel derives
         for (Decl.Inductive t : b.types) env.add(t);
         for (Decl.Ctor c : b.ctors) env.add(c);
         for (Decl.Recursor r : b.recs) env.add(r);
