@@ -69,10 +69,7 @@ by Lean 4.37.0-rc1 and holds two theorems only the 4.37 rules accept; `tests/exp
 by Lean 4.36.0 and holds one only the earlier rules accept; `tests/exports/partial_constructor_eta.ndjson` adds a
 false theorem (`f = Box.mk` for an arbitrary `f`, proved by `rfl`) that no version may accept. Each file is run
 as written and again with its metadata claiming the other version, and the exact set of rejected declarations is
-compared. Lean's own kernel, 4.36.0 and 4.37.0-rc1, gives the same sets on the same files; the Lean sources and
-the script that assembles the false theorem are in `tests/exports/src`. Two further mutants add 2^32 to a
-parameter count and to a projection index, and a hand-written inductive type with a loose bound variable in a
-constructor field must be rejected for that reason and no other.
+compared. Lean's own kernel, 4.36.0 and 4.37.0-rc1, gives the same sets on the same files; the Lean sources and the script that assembles the false theorem are in `tests/exports/src`. Two further mutants add 2^32 to a parameter count and to a projection index, a hand-written inductive type with a loose bound variable in a constructor field must be rejected for that reason and no other, and primitive checks exercise `Nat.log2`, literal typing (`Nat` and `String` / `Char.ofNat`), and spoofed `Nat.add` / `Nat.div` / `Nat.beq` definitions both normally and with `TENET_NO_PRIMITIVE_CHECK=1`.
 
 ```sh
 make test

@@ -74,7 +74,9 @@ final class InductiveChecker {
     }
 
     private Expr localFor(Expr.Binder b) {
-        return tc.mkLocal(b.name, consumeTypeAnnotations(b.type), b.info);
+        Expr r = consumeTypeAnnotations(b.type);
+        if (r != b.type && !tc.isDefEq(b.type, r)) r = b.type;
+        return tc.mkLocal(b.name, r, b.info);
     }
 
     // ---- helpers -----------------------------------------------------------
@@ -310,7 +312,7 @@ final class InductiveChecker {
                 t = Expr.instantiate1(b.body, params.get(i));
             } else {
                 Expr l = localFor(b);
-                Level s = tc.ensureSort(tc.infer(b.type), b.type);
+                Level s = tc.ensureSort(tc.infer(tc.local(l).type), tc.local(l).type);
                 if (!s.isEquivZero()) toCheck.add(l);
                 t = Expr.instantiate1(b.body, l);
             }

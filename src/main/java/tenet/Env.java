@@ -1,5 +1,6 @@
 package tenet;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -14,17 +15,44 @@ public final class Env {
      */
     public boolean eta437 = false;
     private final Env parent;
+    // 0 unknown, 1 ok, 2 failed, 3 currently checking (prevents re-entrant loops).
+    private final byte[] primitives;
 
-    public Env() { this.parent = null; }
+    public Env() {
+        this.parent = null;
+        this.primitives = new byte[Primitives.Primitive.values().length];
+    }
 
     private Env(Env parent) {
         this.parent = parent;
         this.quotInitialized = parent.quotInitialized;
         this.eta437 = parent.eta437;
+        this.primitives = new byte[Primitives.Primitive.values().length];
     }
 
     /** A scratch environment layered over this one; additions to it do not touch this environment. */
     public Env fork() { return new Env(this); }
+
+    /** Whether a primitive constant or literal type is verified in this environment and safe to shortcut. */
+    public boolean primitiveOk(Primitives.Primitive p) {
+        if (!Primitives.VALIDATE) return true;
+        int i = p.ordinal();
+        if (primitives[i] == 3) return false;
+        if (primitives[i] == 0) {
+            primitives[i] = 3;
+            byte status = 2;
+            try {
+                if (Primitives.check(this, p)) status = 1;
+            } finally {
+                primitives[i] = status;
+            }
+        }
+        return primitives[i] == 1;
+    }
+
+    private void resetPrimitives() {
+        Arrays.fill(primitives, (byte) 0);
+    }
 
     public Decl get(Name n) {
         Decl d = decls.get(n);
@@ -37,6 +65,7 @@ public final class Env {
     public void add(Decl d) {
         if (contains(d.name)) throw new KernelException("already declared: " + d.name);
         decls.put(d.name, d);
+        if (Primitives.affectsCache(d.name)) resetPrimitives();
         if (journal != null) journal.add(d.name);
     }
 
@@ -52,5 +81,6 @@ public final class Env {
         if (journal == null) return;
         for (Name n : journal) decls.remove(n);
         journal.clear();
+        resetPrimitives();
     }
 }

@@ -23,6 +23,14 @@ corrections are welcome.
   informational flags (`isRec`, `isReflexive`, `numNested`, `numIndices`, `k`, constructor `cidx` and
   `numFields`). Lean never sees these in the declaration it receives; here a wrong one is a rejection.
 - **Unknown record types in the export are a rejection**, not skipped.
+- **Literals and native `Nat` operations verify the constants they name.** Lean's kernel trusts `Nat`, `String`,
+  and the 15 accelerated `Nat` arithmetic and comparison functions by name because it runs with a fixed prelude.
+  Here an export is untrusted input, so numeric and string literals require `Nat` and `String` (together with
+  `Char.ofNat`, `List.cons`, and `List.nil`) to have the types and constructors the representation assumes, and
+  native `Nat` shortcuts run only after the constant passes its defining equations (or sampled ground values
+  for operations whose unfolding has no free-variable clause form, such as `Nat.div`). Constants that fail the
+  operation check fall back to ordinary unfolding rather than rejecting unusual preludes; forged literal types
+  reject literals typed against them. Set `TENET_NO_PRIMITIVE_CHECK=1` to restore name-only trust.
 
 ## More complete than a literal port
 
