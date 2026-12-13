@@ -275,6 +275,12 @@ def input_checks():
 POSITIVE = {
     "copy_potential.ndjson": "structure in Type (u+1) with a Nat field: u+2 >= 1 (navier-stokes-euler, arena)",
     "nat_shift_huge.ndjson": "Nat.shiftLeft 0 and Nat.shiftRight 42 by 2^64 reduce to 0 (arena bugs/nat-shift-huge)",
+    "nat_log2_not_native.ndjson": "Nat.log2 8 = 8 by rfl when Nat.log2 is fun n => n (arena bugs/nat-log2-not-native)",
+}
+
+# Exports that must be rejected: each one is a proof of something false an earlier version of the checker accepted.
+REJECT = {
+    "nat_log2_not_native_bad.ndjson": "False from Nat.log2 computed natively by its name (arena bugs/nat-log2-not-native-bad)",
 }
 
 
@@ -287,6 +293,10 @@ def main():
         code = subprocess.run([LAUNCHER, os.path.join(HERE, "exports", name)], capture_output=True, text=True, timeout=120).returncode
         print(f"{'ok' if code == 0 else f'REJECTED({code})':8} accepted: {name}  ({why})")
         bad += code != 0
+    for name, why in REJECT.items():
+        code = subprocess.run([LAUNCHER, os.path.join(HERE, "exports", name)], capture_output=True, text=True, timeout=120).returncode
+        print(f"{'ok' if code == 1 else f'ACCEPTED({code})' if code == 0 else f'CRASH({code})':8} rejected: {name}  ({why})")
+        bad += code != 1
     for m in MUTANTS:
         recs = load()
         m(recs)
@@ -297,7 +307,7 @@ def main():
         bad += code != 1
     bad += input_checks()
     bad += version_checks()
-    print(f"\n{len(MUTANTS)} mutants, {len(POSITIVE)} must-accept exports, 6 malformed inputs and {len(VERSIONED) + 2} version and closedness checks, {bad} problem(s)")
+    print(f"\n{len(MUTANTS)} mutants, {len(POSITIVE)} must-accept exports, {len(REJECT)} must-reject exports, 6 malformed inputs and {len(VERSIONED) + 2} version and closedness checks, {bad} problem(s)")
     sys.exit(1 if bad else 0)
 
 

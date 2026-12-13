@@ -74,6 +74,11 @@ the script that assembles the false theorem are in `tests/exports/src`. Two furt
 parameter count and to a projection index, and a hand-written inductive type with a loose bound variable in a
 constructor field must be rejected for that reason and no other.
 
+Two exports come from the arena's own tests (Apache-2.0, `bugs/nat-log2-not-native` and
+`bugs/nat-log2-not-native-bad`), after version 0.1.6 got both wrong by computing `Nat.log2` on literals:
+`tests/exports/nat_log2_not_native.ndjson` defines `Nat.log2` as `fun n => n` and must be accepted, and
+`tests/exports/nat_log2_not_native_bad.ndjson` derives `False` from a native `Nat.log2` and must be rejected.
+
 ```sh
 make test
 ```

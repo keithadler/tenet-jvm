@@ -619,11 +619,9 @@ public final class TypeChecker {
                 BigInteger v = natValue(arg);
                 return v == null ? null : Expr.nat(v.add(BigInteger.ONE));
             }
-            if (n.equals(Name.of("Nat.log2"))) {
-                BigInteger v = natValue(arg);
-                if (v == null) return null;
-                return Expr.nat(v.signum() == 0 ? 0 : v.bitLength() - 1);
-            }
+            // Only Nat.succ among unary constants. Nat.log2 is an ordinary definition that reduces by unfolding its
+            // body, as in the reference kernel: computing it by name accepts False from an export whose Nat.log2 is
+            // fun n => n (arena bugs/nat-log2-not-native-bad).
             return null;
         }
         if (nargs != 2) return null;
