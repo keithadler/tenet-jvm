@@ -70,8 +70,9 @@ parameter that sits in the right-hand side of an `imax` is zero, which removes t
 fragment (`max`, `succ`, parameters) where comparison is complete.
 
 **Nat and String literals.** Arithmetic on literals (`Nat.add`, `sub`, `mul`, `div`, `mod`, `gcd`, `beq`,
-`ble`, `land`, `lor`, `xor`, `shiftLeft`, `shiftRight`, `pow`, `log2`, `succ`) is done with `BigInteger`,
-only on closed terms. String literals expand to `String.ofList` of `Char.ofNat` applications (or
+`ble`, `land`, `lor`, `xor`, `shiftLeft`, `shiftRight`, `pow`, `succ`) is done with `BigInteger`,
+only on closed terms. These are the reference kernel's: every other constant, `Nat.log2` included, reduces by
+unfolding its definition. String literals expand to `String.ofList` of `Char.ofNat` applications (or
 `String.mk` on older Lean versions).
 
 ## Inductive types
