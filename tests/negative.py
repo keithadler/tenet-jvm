@@ -181,11 +181,11 @@ def as_version(name, old, new):
 # Lean's own kernel, 4.36.0 and 4.37.0-rc1, gives these verdicts on the same files.
 VERSIONED = [
     ("eta437.ndjson", None, []),
-    ("eta437.ndjson", ("4.37.0-rc1", "4.36.0"), ["Eta437.andMajor", "Eta437.partialCtor"]),
+    ("eta437.ndjson", ("4.37.0-rc1", "4.36.0"), ["Eta437.partialCtor"]),  # andMajor: see divergences.md
     ("acc436.ndjson", None, []),
     ("acc436.ndjson", ("4.36.0", "4.37.0"), ["Acc436.accReduces"]),
     ("partial_constructor_eta.ndjson", None, ["Eta437.boxEta"]),
-    ("partial_constructor_eta.ndjson", ("4.37.0-rc1", "4.36.0"), ["Eta437.andMajor", "Eta437.boxEta", "Eta437.partialCtor"]),
+    ("partial_constructor_eta.ndjson", ("4.37.0-rc1", "4.36.0"), ["Eta437.boxEta", "Eta437.partialCtor"]),
 ]
 
 VERSIONS = {
@@ -276,6 +276,8 @@ POSITIVE = {
     "copy_potential.ndjson": "structure in Type (u+1) with a Nat field: u+2 >= 1 (navier-stokes-euler, arena)",
     "nat_shift_huge.ndjson": "Nat.shiftLeft 0 and Nat.shiftRight 42 by 2^64 reduce to 0 (arena bugs/nat-shift-huge)",
     "nat_log2_not_native.ndjson": "Nat.log2 8 = 8 by rfl when Nat.log2 is fun n => n (arena bugs/nat-log2-not-native)",
+    "eta_struct_major_no_whnf.ndjson": "Prod.rec on a major with no whnf, eta-expanded first (arena corner-cases/eta-struct-major-no-whnf)",
+    "eta_struct_major_and_no_whnf.ndjson": "And.rec on a proof with no whnf, eta-expanded first (arena corner-cases/eta-struct-major-and-no-whnf)",
 }
 
 # Exports that must be rejected: each one is a proof of something false an earlier version of the checker accepted.
