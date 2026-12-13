@@ -4,8 +4,8 @@
 #
 # The heap is capped at 6 GB or the size of the export, whichever is larger, and never above 75% of RAM. With most
 # of the RAM to grow into, the throughput collector let the heap reach 12 GB of mostly garbage on Mathlib, whose
-# live set is about 1.4 GB: 12.7 GB peak and 1,282 s of CPU, against 6.8 GB and 988 s at 6 GB (GitHub runner,
-# 13 Dec 2026); 4 GB was too tight (1,466 s). Scaling with the export keeps room for much larger ones.
+# live set is about 1.4 GB: 12.7 GB peak before, 6.6 GB with this cap, in about the same time (GitHub runners,
+# 13 Dec 2026); 4 GB was too tight (1,466 s of CPU). Scaling with the export keeps room for much larger ones.
 here="$(cd "$(dirname "$0")/.." && pwd)"
 if [ -z "$JAVA_OPTS" ]; then
   heap_mb=6144
