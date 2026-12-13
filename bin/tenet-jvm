@@ -1,5 +1,29 @@
 #!/bin/sh
-# Launcher: runs the checker with JVM settings suited to it (throughput GC, most of the RAM, deep recursion
-# is handled by the checker's own large-stack thread). Pass JAVA_OPTS to override.
+# Launcher: runs the checker with JVM settings suited to it (throughput GC, deep recursion is handled by the
+# checker's own large-stack thread). Pass JAVA_OPTS to override.
+#
+# The heap is capped at 6 GB or the size of the export, whichever is larger, and never above 75% of RAM. With most
+# of the RAM to grow into, the throughput collector let the heap reach 12 GB of mostly garbage on Mathlib, whose
+# live set is about 1.4 GB: 12.7 GB peak and 1,282 s of CPU, against 6.8 GB and 988 s at 6 GB (GitHub runner,
+# 13 Dec 2026); 4 GB was too tight (1,466 s). Scaling with the export keeps room for much larger ones.
 here="$(cd "$(dirname "$0")/.." && pwd)"
-exec "${JAVA:-java}" ${JAVA_OPTS:--XX:+UseParallelGC -XX:MaxRAMPercentage=75} -cp "$here/out" tenet.Main "$@"
+if [ -z "$JAVA_OPTS" ]; then
+  heap_mb=6144
+  for a in "$@"; do
+    if [ -f "$a" ]; then
+      in_mb=$(( $(wc -c < "$a") / 1048576 ))
+      [ "$in_mb" -gt "$heap_mb" ] && heap_mb=$in_mb
+    fi
+  done
+  ram_mb=""
+  if [ -r /proc/meminfo ]; then
+    ram_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
+  elif command -v sysctl > /dev/null 2>&1; then
+    ram_mb=$(( $(sysctl -n hw.memsize 2> /dev/null || echo 0) / 1048576 ))
+  fi
+  if [ -n "$ram_mb" ] && [ "$ram_mb" -gt 0 ] && [ $(( ram_mb * 3 / 4 )) -lt "$heap_mb" ]; then
+    heap_mb=$(( ram_mb * 3 / 4 ))
+  fi
+  JAVA_OPTS="-XX:+UseParallelGC -Xmx${heap_mb}m"
+fi
+exec "${JAVA:-java}" $JAVA_OPTS -cp "$here/out" tenet.Main "$@"

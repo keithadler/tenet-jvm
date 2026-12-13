@@ -1,5 +1,22 @@
 # Status
 
+Unreleased, 13 December 2026.
+
+- **`Nat.log2` reduces by unfolding**, as in Lean's kernel; 0.1.6 computed it natively, which accepted the arena's
+  `bugs/nat-log2-not-native-bad` (a proof of `False`) and rejected `bugs/nat-log2-not-native`.
+- **The launcher caps the heap** at 6 GB or the export's size, whichever is larger, and never above 75% of RAM
+  (before: 75% of RAM). Mathlib's live set is about 1.4 GB, but given 12 GB the throughput collector filled it.
+  All of Mathlib (arena export, 739,167 constants) on a 16 GB GitHub runner, each run all verified:
+
+  | Heap | Peak | Wall | CPU |
+  | --- | --- | --- | --- |
+  | 75% of RAM (before) | 12.7 GB | 19.9 min | 1,282 s |
+  | 6 GB (now) | 6.8 GB | 15.0 min | 988 s |
+  | 4 GB | 4.5 GB | 22.3 min | 1,466 s |
+
+  The arena's 45 `perf/` tests: same verdicts and about the same times under both, the heaviest at 4.7 GB.
+  All 238 must-accept and must-reject files of the arena suite of 13 December 2026 come out right.
+
 Version 0.1.6, 23 November 2026: memory and speed for very large exports, no change to what is accepted.
 
 - **Compact memory.** Expressions live in a chunked store (about 10.6 bytes a node instead of 17) and declarations

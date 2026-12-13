@@ -11,6 +11,9 @@ on:
       arena_rev:
         description: "lean-kernel-arena commit"
         default: master
+      java_opts:
+        description: "JAVA_OPTS for the check (empty: the launcher's defaults)"
+        default: ""
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -37,7 +40,17 @@ jobs:
           ls -la _build/tests/"${{ inputs.test }}".ndjson
           df -h /
       - name: Check it
+        env:
+          OPTS: ${{ inputs.java_opts }}
         run: |
+          if [ -n "$OPTS" ]; then export JAVA_OPTS="$OPTS -Xlog:gc:file=gc.log"; fi
+          echo "JAVA_OPTS=${JAVA_OPTS:-default}"
           /usr/bin/time -v bin/tenet-jvm ../arena/_build/tests/"${{ inputs.test }}".ndjson 2> time.txt; rc=$?
-          grep -E "Maximum resident|Elapsed" time.txt
+          grep -E "Maximum resident|Elapsed|User time" time.txt
+          if [ -f gc.log ]; then
+            echo "gc events: $(grep -c 'Pause' gc.log)"
+            # heap after each full or young collection: the largest is the peak live set seen
+            grep -oE '[0-9]+M->[0-9]+M\([0-9]+M\)' gc.log | sed -E 's/.*->([0-9]+)M.*/\1/' | sort -n | tail -1 | sed 's/^/max heap after GC (MB): /'
+            grep 'Pause Full' gc.log | tail -3
+          fi
           echo "exit code $rc"; exit $rc
