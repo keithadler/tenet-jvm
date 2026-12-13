@@ -404,13 +404,20 @@ public final class TypeChecker {
             Expr m2 = toCtorWhenK(rec, major);
             if (m2 != null) major = m2;
         }
-        // Lean 4.37 (lean4#15371) leaves a proof alone: reducing one can fail to terminate, and whatever a recursor
-        // needs from it is supplied by rule K above or by eta below.
-        if (!env.eta437 || !isPropType(infer(major, true)))
-            major = cheapRec ? whnfCore(major, cheapRec, cheapProj) : whnf(major);
-        if (major.kind == Expr.Kind.NAT) major = natLitToCtor(((Expr.NatLit) major).val);
-        else if (major.kind == Expr.Kind.STR) major = whnf(strLitToCtor(((Expr.StrLit) major).val));
-        else major = toCtorWhenStructure(rec, major);
+        // A structure's major premise is eta-expanded before it is reduced (lean4#15351): the recursor then fires on
+        // the projections without ever evaluating the major, which may have no weak head normal form at all (arena
+        // corner-cases/eta-struct-major-no-whnf and -and-no-whnf, built from Coquand's paradox).
+        Expr etaFirst = etaMajorFirst(rec, major);
+        if (etaFirst != null) major = etaFirst;
+        else {
+            // Lean 4.37 (lean4#15371) leaves a proof alone: reducing one can fail to terminate, and whatever a
+            // recursor needs from it is supplied by rule K above or by eta below.
+            if (!env.eta437 || !isPropType(infer(major, true)))
+                major = cheapRec ? whnfCore(major, cheapRec, cheapProj) : whnf(major);
+            if (major.kind == Expr.Kind.NAT) major = natLitToCtor(((Expr.NatLit) major).val);
+            else if (major.kind == Expr.Kind.STR) major = whnf(strLitToCtor(((Expr.StrLit) major).val));
+            else major = toCtorWhenStructure(rec, major);
+        }
         Expr mfn = major.getAppFn();
         if (mfn.kind != Expr.Kind.CONST) return null;
         Decl.RecRule rule = null;
@@ -465,6 +472,30 @@ public final class TypeChecker {
             if (first == null) throw new KernelException("unknown inductive type in the block of recursor " + rec.name);
             if (rec.levelParams.size() == first.levelParams.size()) return e;
         } else if (isPropType(eType)) return e;
+        return expandEtaStruct(eType, e);
+    }
+
+    /**
+     * The major premise {@code e} as its structure's constructor applied to its projections, or null to reduce it
+     * first as usual: when the recursor's inductive is not structure-like, when {@code e} is already a constructor
+     * application or a literal, or when it is a proof and the recursor eliminates only into {@code Prop} (no eta for
+     * a proposition that is not a subsingleton, the Lean 4.37 rule, lean4#15371). A large-eliminating proposition
+     * such as {@code And} is expanded under every export version: that is 4.37's rule, and it only adds
+     * definitional equalities that hold.
+     */
+    private Expr etaMajorFirst(Decl.Recursor rec, Expr e) {
+        Name induct = majorInduct(rec);
+        if (!isStructureLike(induct)) return null;
+        if (e.kind == Expr.Kind.NAT || e.kind == Expr.Kind.STR) return null;
+        Expr f = e.getAppFn();
+        if (f.kind == Expr.Kind.CONST && env.get(((Expr.Const) f).name) instanceof Decl.Ctor) return null;
+        Expr eType = whnf(infer(e, true));
+        if (!eType.getAppFn().isConstOf(induct)) return null;
+        if (isPropType(eType)) {
+            Decl first = rec.all.isEmpty() ? null : env.get(rec.all.get(0));
+            if (first == null) throw new KernelException("unknown inductive type in the block of recursor " + rec.name);
+            if (rec.levelParams.size() == first.levelParams.size()) return null;
+        }
         return expandEtaStruct(eType, e);
     }
 

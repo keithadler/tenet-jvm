@@ -56,6 +56,16 @@ constructor (`Acc.rec` on a definition whose body is `Acc.intro ..`) computes, a
 both files under both rule sets. The expected verdicts were taken from Lean's own kernel, 4.36.0 and 4.37.0-rc1,
 replaying the same files.
 
+**One exception, since 0.1.8: eta on a recursor's major premise follows the 4.37 rule for every export.** A
+structure's major premise is eta-expanded before it is reduced ([lean4#15351](https://github.com/leanprover/lean4/pull/15351)),
+and a proof of a large-eliminating proposition such as `And` is expanded too, whatever Lean wrote the file. This
+is what lets the arena's `corner-cases/eta-struct-major-no-whnf` and `-and-no-whnf` (Lean 4.36.0 exports whose
+major premise has no weak head normal form, built from Coquand's paradox) finish: reducing the major first, as
+Lean 4.36 does, never terminates, and Lean's own kernel times out on both. The cost is one verdict that differs
+from Lean 4.36's own: `Eta437.andMajor` is accepted as a 4.36 file. It is accepted by 4.37, and adding a
+definitional equality that holds can only turn a rejection into an acceptance of a true statement. The other
+4.36 rules, including reducing a proof that is not a structure (`acc436`), are unchanged.
+
 Lean 4.37.0-rc1 also made its `.olean` format version 4 and briefly extended the unit-like rule
 ([#15372](https://github.com/leanprover/lean4/pull/15372), reverted before the release candidate). Neither
 concerns this checker: it reads exports only, and the unit-like rule is the one every release has had.
