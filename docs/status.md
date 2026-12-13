@@ -1,6 +1,6 @@
 # Status
 
-Unreleased, 13 December 2026.
+Version 0.1.7, 13 December 2026.
 
 - **`Nat.log2` reduces by unfolding**, as in Lean's kernel; 0.1.6 computed it natively, which accepted the arena's
   `bugs/nat-log2-not-native-bad` (a proof of `False`) and rejected `bugs/nat-log2-not-native`.
