@@ -1,5 +1,13 @@
 # Status
 
+Version 0.1.8, 14 December 2026.
+
+- **A structure's major premise is eta-expanded before it is reduced**, so a major with no normal form is never
+  evaluated: the arena's `eta-struct-major-no-whnf` and `eta-struct-major-and-no-whnf` timed out on 0.1.7 and now check
+  in under a second. As a 4.36 file, `Eta437.andMajor` is now accepted (docs/divergences.md). Init: 59,979 constants
+  in 45 s, 2.4 GB; all of Mathlib (739,167 constants) verified in 1,353 s CPU at 6.6 GB; all 238 must-accept and
+  must-reject files of the arena suite come out right.
+
 Version 0.1.7, 13 December 2026.
 
 - **`Nat.log2` reduces by unfolding**, as in Lean's kernel; 0.1.6 computed it natively, which accepted the arena's
