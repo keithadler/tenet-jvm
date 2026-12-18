@@ -286,6 +286,8 @@ REJECT = {
     "nat_log2_not_native_bad.ndjson": "False from Nat.log2 computed natively by its name (arena bugs/nat-log2-not-native-bad)",
     "nested_phantom_ill_typed.ndjson": "an ill-typed nested argument that the auxiliary type does not mention (arena other/nested-phantom-ill-typed)",
     "nested_arg_names_ctor_ill_typed.ndjson": "the same beside an argument that names a constructor of the type declared",
+    "unsafe_nat_false.ndjson": "theorem bad : False := 0 where Nat is unsafe def Nat : Prop := False (arena PR 429, bad-prelude/unsafe-nat-false)",
+    "unsafe_string_false.ndjson": "the same with a string literal and String (arena PR 429, bad-prelude/unsafe-string-false)",
     "nat_pow_huge.ndjson": "Nat.pow 2 (2^64) = 0: refused rather than counted down (arena bugs/nat-pow-huge)",
 }
 
