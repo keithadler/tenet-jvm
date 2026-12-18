@@ -1,5 +1,14 @@
 # Status
 
+Version 0.1.10, 17 December 2026.
+
+- **A literal's type is checked against the environment.** A numeral was typed `Nat`, and a string literal `String`,
+  by name alone, so a file declaring `unsafe def Nat : Prop := False` proved `False` with `theorem bad : False := 0`
+  (lean-kernel-arena#429, `bad-prelude/unsafe-nat-false` and `unsafe-string-false`; 0.1.9 accepts both). See
+  docs/divergences.md.
+- The arena's published suite: 238 correct, 0 wrong. Init from Lean 4.36.0: 59,978 constants, all verified. All of
+  Mathlib (739,167 constants) verified on a GitHub runner in 23 min at 6.6 GB.
+
 Version 0.1.9, 17 December 2026.
 
 - **The arguments of a nested occurrence are type-checked on their own.** The auxiliary type that stands for the

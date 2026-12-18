@@ -18,7 +18,7 @@ them at once, and it is maintained alongside Tenet and the rest of the Lean veri
 
 ## Status
 
-Version 0.1.9. It checks the Lean libraries it has been given, including all of Mathlib, and it passes every decided test of the
+Version 0.1.10. It checks the Lean libraries it has been given, including all of Mathlib, and it passes every decided test of the
 [Lean Kernel Arena](https://arena.lean-lang.org/) groups that have been run. [`docs/status.md`](docs/status.md) is the current account; [`docs/testing.md`](docs/testing.md)
 says exactly what was run.
 
@@ -55,10 +55,10 @@ bin/tenet-jvm ../init.ndjson
 | Real projects (arena) | `con-leche`: 27,959 constants, 333 groups | all verified, ≈ 39 s |
 | | `cedar`: 148,832 constants, 1,921 groups | all verified, ≈ 45 s |
 | | `cslib`: 394,284 constants, 4,022 groups | all verified, ≈ 348 s |
-| Lean Kernel Arena | the published suite of 13 December 2026 | all 238 must-accept and must-reject files right on 0.1.8, **0 wrongly accepted, 0 wrongly rejected**, no timeouts. Tests the arena added since then turned up two more bugs, an ill-typed nested argument that was accepted and a huge `Nat.pow` that never finished; 0.1.9 fixes both |
-| Mutation tests | 19 targeted corruptions of a valid export, 6 inputs that are not exports, 6 exports that must be accepted and 4 that must be rejected (each one a past bug), 8 checks of the rules that depend on the Lean version and of closed inductive types | all as intended |
+| Lean Kernel Arena | the published suite of 13 December 2026 | all 238 must-accept and must-reject files right on 0.1.10, **0 wrongly accepted, 0 wrongly rejected**, no timeouts. Tests the arena added since then turned up two more bugs, an ill-typed nested argument that was accepted and a huge `Nat.pow` that never finished, both fixed in 0.1.9, and a numeral accepted as a proof when the file declares its own `Nat`, fixed in 0.1.10 |
+| Mutation tests | 19 targeted corruptions of a valid export, 6 inputs that are not exports, 6 exports that must be accepted and 6 that must be rejected (each one a past bug), 8 checks of the rules that depend on the Lean version and of closed inductive types | all as intended |
 | | `Mathlib` (Lean 4.34.1 export, 718,577 constants, 6,798 groups) | all verified, 14–19 min over three runs on the laptop (10 GB peak), 30.1 min on the arena's own runner |
-| | `Mathlib` (the arena's current export, 739,167 constants, 7,129 groups) | all verified on 0.1.9, 18 min and a 6.6 GB peak on a GitHub runner |
+| | `Mathlib` (the arena's current export, 739,167 constants, 7,129 groups) | all verified on 0.1.10, 23 min and a 6.6 GB peak on a GitHub runner |
 | | `navier-stokes-euler` (129,845 constants, 1,614 groups; built and checked in GitHub Actions, since its Lean 4.34.0-rc2 `lake` crashes on the author's macOS) | all verified on 0.1.3, ≈ 421 s, 5.3 GB peak. Version 0.1.2 wrongly rejected one structure here (`CopyPotential`, a universe-level comparison bug found by the arena, fixed in 0.1.3 and now a test) |
 
 Lean 4.35.0-rc4 exports for the Lean libraries, the arena's 4.34.1 exports for the projects and Mathlib; JDK 21, an
@@ -156,7 +156,7 @@ export nineteen different ways and require rejection with the intended reason; a
 arena found three genuine errors in this implementation (two soundness holes and a wrong rejection), which
 are fixed. Two more were found by the mutation tests and by running a pipeline: a crash that exited with the
 "accepted" code, and an empty input that was accepted as a vacuously valid export. Both now fail closed. The arena keeps finding more as its suite grows: a `Nat.log2` computed by its name (fixed in
-0.1.7), and the nested argument and the huge power above (fixed in 0.1.9). Each fix is a file in `tests/exports`.
+0.1.7), the nested argument and the huge power above (fixed in 0.1.9), and a literal typed by name (fixed in 0.1.10). Each fix is a file in `tests/exports`.
 
 ## Other checkers
 
