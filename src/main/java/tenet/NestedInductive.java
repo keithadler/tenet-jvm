@@ -37,6 +37,17 @@ final class NestedInductive {
         for (Name n : in.lparams) lvls.add(Level.param(n));
     }
 
+    /**
+     * The nested applications that were replaced, each closed over the declaration's parameters. An auxiliary type
+     * need not mention every argument of the application it stands for, so checking the auxiliary types does not check
+     * the arguments: the caller has to, once the declared types and constructors exist.
+     */
+    List<Expr> closedNestedApps() {
+        List<Expr> r = new ArrayList<>();
+        for (Map.Entry<Expr, Name> p : nestedAux) r.add(tc.mkLambda(mParams, p.getKey()));
+        return r;
+    }
+
     private static KernelException err(String m) { return new KernelException(m); }
 
     private boolean containsNewType(Expr e) {

@@ -278,11 +278,15 @@ POSITIVE = {
     "nat_log2_not_native.ndjson": "Nat.log2 8 = 8 by rfl when Nat.log2 is fun n => n (arena bugs/nat-log2-not-native)",
     "eta_struct_major_no_whnf.ndjson": "Prod.rec on a major with no whnf, eta-expanded first (arena corner-cases/eta-struct-major-no-whnf)",
     "eta_struct_major_and_no_whnf.ndjson": "And.rec on a proof with no whnf, eta-expanded first (arena corner-cases/eta-struct-major-and-no-whnf)",
+    "nested_arg_names_ctor.ndjson": "Phantom T T.base as a field of T.mk: a nested argument may name a constructor of the type declared",
 }
 
-# Exports that must be rejected: each one is a proof of something false an earlier version of the checker accepted.
+# Exports that must be rejected: an earlier version of the checker accepted each one, or never finished on it.
 REJECT = {
     "nat_log2_not_native_bad.ndjson": "False from Nat.log2 computed natively by its name (arena bugs/nat-log2-not-native-bad)",
+    "nested_phantom_ill_typed.ndjson": "an ill-typed nested argument that the auxiliary type does not mention (arena other/nested-phantom-ill-typed)",
+    "nested_arg_names_ctor_ill_typed.ndjson": "the same beside an argument that names a constructor of the type declared",
+    "nat_pow_huge.ndjson": "Nat.pow 2 (2^64) = 0: refused rather than counted down (arena bugs/nat-pow-huge)",
 }
 
 

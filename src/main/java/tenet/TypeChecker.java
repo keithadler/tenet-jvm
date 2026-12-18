@@ -596,6 +596,10 @@ public final class TypeChecker {
     private static final Map<Name, BinaryOperator<BigInteger>> NAT_BIN = new HashMap<>();
     private static final Map<Name, java.util.function.BiPredicate<BigInteger, BigInteger>> NAT_PRED = new HashMap<>();
     private static final int MAX_SHIFT = 1 << 24;
+    /** The largest numeral a power may produce, as in Lean's kernel. */
+    private static final long MAX_NAT_BYTES = 128L * 1024 * 1024;
+
+    private static long byteCount(BigInteger n) { return (n.bitLength() + 7) / 8; }
 
     static {
         NAT_BIN.put(Name.of("Nat.add"), BigInteger::add);
@@ -614,8 +618,15 @@ public final class TypeChecker {
         });
         NAT_BIN.put(Name.of("Nat.shiftRight"), (a, b) -> b.compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0 ? BigInteger.ZERO : a.shiftRight(b.intValue()));
         NAT_BIN.put(Name.of("Nat.pow"), (a, b) -> {
-            if (b.compareTo(BigInteger.valueOf(MAX_SHIFT)) > 0) return null;
-            return a.pow(b.intValue());
+            // Refused, not left to unfolding: the definition counts the exponent down one by one, so a power too big to
+            // compute would never finish (arena bugs/nat-pow-huge). Lean's kernel refuses in the same two cases.
+            if (b.bitLength() > 32)
+                throw new KernelException("refused to evaluate `Nat.pow`: the exponent does not fit in 32 bits");
+            if (b.signum() == 0) return BigInteger.ONE;
+            if (a.bitLength() <= 1) return a;
+            if (byteCount(a) > MAX_NAT_BYTES / b.longValueExact())
+                throw new KernelException("refused to evaluate `Nat.pow`: the result would exceed the maximum numeral size");
+            return a.pow(b.intValueExact());
         });
         NAT_PRED.put(Name.of("Nat.beq"), (a, b) -> a.equals(b));
         NAT_PRED.put(Name.of("Nat.ble"), (a, b) -> a.compareTo(b) <= 0);
