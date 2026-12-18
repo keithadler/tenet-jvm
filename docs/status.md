@@ -1,5 +1,13 @@
 # Status
 
+Version 0.1.9, 17 December 2026.
+
+- **The arguments of a nested occurrence are type-checked on their own.** The auxiliary type that stands for the
+  occurrence need not mention them, so 0.1.8 accepted an ill-typed one (the arena's `other/nested-phantom-ill-typed`).
+- **A power too big to compute is an error**: `Nat.pow` with an exponent over 32 bits, or a result over 128 MB, is
+  refused instead of being counted down one step at a time (the arena's `bugs/nat-pow-huge`).
+- All of Mathlib (739,167 constants) verified on GitHub's runners in 18 min.
+
 Version 0.1.8, 14 December 2026.
 
 - **A structure's major premise is eta-expanded before it is reduced**, so a major with no normal form is never
