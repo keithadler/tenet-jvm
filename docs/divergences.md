@@ -24,6 +24,15 @@ corrections are welcome.
   `numFields`). Lean never sees these in the declaration it receives; here a wrong one is a rejection.
 - **Unknown record types in the export are a rejection**, not skipped.
 
+## Refused, as in Lean
+
+- **A power that is too big to compute is an error.** `Nat.pow` with an exponent over 32 bits, or with a result over
+  128 MB, rejects the declaration. Unfolding the definition instead would count the exponent down one by one
+  (arena `bugs/nat-pow-huge`).
+- **The arguments of a nested occurrence are type-checked on their own**, once the declared types and constructors
+  exist, because the auxiliary type that stands for the occurrence need not mention them
+  (arena `other/nested-phantom-ill-typed`).
+
 ## More complete than a literal port
 
 - **Universe level equivalence and `≥` are decided by case-splitting** on every parameter that occurs in

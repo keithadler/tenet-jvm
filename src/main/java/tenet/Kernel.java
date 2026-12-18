@@ -214,6 +214,7 @@ public final class Kernel {
         tc.begin(first.levelParams, TypeChecker.rank(first));
         NestedInductive nested = new NestedInductive(env, tc, spec);
         IndSpec auxSpec = nested.run();
+        List<Expr> nestedApps = nested.closedNestedApps();
         Env auxEnv = env.fork();
         TypeChecker auxTc = new TypeChecker(auxEnv);
         auxTc.cacheFailures = tc.cacheFailures;
@@ -270,7 +271,19 @@ public final class Kernel {
             }
         }
 
-        // 5. everything matched: the exported declarations are now known to be exactly what the kernel derives
+        // 5. the arguments of the nested occurrences: the auxiliary types need not mention them, so nothing above has
+        // checked them. They may name the types and constructors being declared, so this runs where those exist.
+        if (!nestedApps.isEmpty()) {
+            Env declEnv = env.fork();
+            for (Decl.Inductive t : b.types) declEnv.add(t);
+            for (Decl.Ctor c : b.ctors) declEnv.add(c);
+            TypeChecker declTc = new TypeChecker(declEnv);
+            declTc.cacheFailures = tc.cacheFailures;
+            declTc.begin(first.levelParams, TypeChecker.rank(first));
+            for (Expr e : nestedApps) declTc.check(e);
+        }
+
+        // 6. everything matched: the exported declarations are now known to be exactly what the kernel derives
         for (Decl.Inductive t : b.types) env.add(t);
         for (Decl.Ctor c : b.ctors) env.add(c);
         for (Decl.Recursor r : b.recs) env.add(r);
