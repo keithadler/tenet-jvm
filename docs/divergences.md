@@ -24,6 +24,15 @@ corrections are welcome.
   `numFields`). Lean never sees these in the declaration it receives; here a wrong one is a rejection.
 - **Unknown record types in the export are a rejection**, not skipped.
 
+## Stricter than Lean
+
+- **A literal's type is checked against the environment.** Lean's kernel gives a numeral the type `Nat` and a
+  string literal the type `String` by name, which is safe with its own prelude. Here a numeral is typed only if
+  `Nat` is the inductive type with constructors `Nat.zero : Nat` and `Nat.succ : Nat → Nat`, a string literal only
+  if `String` is an inductive type and the expansion of `""` has that type, and either only where an unsafe or
+  partial `Nat` or `String` could be named. Otherwise a file with `unsafe def Nat : Prop := False` proves `False`
+  with `theorem bad : False := 0` (arena `bad-prelude/unsafe-nat-false`). Tenet and tenet-hs do the same.
+
 ## Refused, as in Lean
 
 - **A power that is too big to compute is an error.** `Nat.pow` with an exponent over 32 bits, or with a result over

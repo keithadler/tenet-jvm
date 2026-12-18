@@ -28,6 +28,7 @@ public final class TypeChecker {
     public final Env env;
     private List<Name> lparams = List.of();
     private int safetyRank = 0; // 0 safe, 1 partial, 2 unsafe
+    private boolean natLiteralOk = false, stringLiteralOk = false; // per declaration; see literalType
     private final Map<Long, Local> lctx = new HashMap<>();
 
     private Map<Expr, Expr> inferOnlyCache = new HashMap<>();
@@ -133,8 +134,8 @@ public final class TypeChecker {
             case LAM: r = inferLambda(e, inferOnly); break;
             case PI: r = inferPi(e, inferOnly); break;
             case LET: r = inferLet((Expr.Let) e, inferOnly); break;
-            case NAT: r = Expr.cnst(Names.NAT, List.of()); break;
-            case STR: r = Expr.cnst(Names.STRING, List.of()); break;
+            case NAT: r = literalType(Names.NAT, inferOnly); break;
+            case STR: r = literalType(Names.STRING, inferOnly); break;
             default: r = inferProj((Expr.Proj) e, inferOnly);
         }
         (inferOnly ? inferOnlyCache : inferCheckedCache).put(e, r);
@@ -144,6 +145,42 @@ public final class TypeChecker {
     private void checkLevel(Level l) {
         Name[] missing = new Name[1];
         if (!l.paramsIn(lparams, missing)) throw new KernelException("undeclared universe parameter " + missing[0]);
+    }
+
+    /**
+     * The type of a literal: Nat or String, but only if the environment's Nat or String is the type the literal
+     * denotes. Lean's kernel answers with the name alone, which is safe with its own prelude. In a file that
+     * declares `unsafe def Nat : Prop := False`, the numeral 0 would otherwise be a proof of False.
+     */
+    private Expr literalType(Name n, boolean inferOnly) {
+        boolean nat = n.equals(Names.NAT);
+        Decl d = env.get(n);
+        if (!(nat ? natLiteralOk : stringLiteralOk)) {
+            String what = nat ? "a numeric literal needs Nat to be the inductive type with constructors Nat.zero and Nat.succ"
+                              : "a string literal needs String to be an inductive type built from a list of characters";
+            if (!(d instanceof Decl.Inductive)) throw new KernelException(what);
+            Decl.Inductive ind = (Decl.Inductive) d;
+            Expr self = Expr.cnst(n, List.of());
+            if (!ind.levelParams.isEmpty() || ind.numParams != 0 || ind.numIndices != 0 || !ind.type().equals(Expr.sort(Level.succ(Level.ZERO))))
+                throw new KernelException(what);
+            if (nat) {
+                if (!ind.ctors.equals(List.of(Names.NAT_ZERO, Names.NAT_SUCC))) throw new KernelException(what);
+                Decl z = env.get(Names.NAT_ZERO), sc = env.get(Names.NAT_SUCC);
+                if (z == null || sc == null || !isDefEq(z.type(), self) || !isDefEq(sc.type(), Expr.pi(Name.of("n"), self, self, "default")))
+                    throw new KernelException(what);
+                natLiteralOk = true;
+            } else {
+                // the expansion of the empty string must itself be a String; a string's characters are numerals
+                literalType(Names.NAT, true);
+                stringLiteralOk = true; // set first: the check below may meet a string literal's type again
+                boolean ok = false;
+                try { ok = isDefEq(infer(strLitToCtor(""), true), self); } catch (KernelException e) { ok = false; }
+                if (!ok) { stringLiteralOk = false; throw new KernelException(what); }
+            }
+        }
+        if (!inferOnly && rank(d) > safetyRank)
+            throw new KernelException("invalid declaration, it uses " + (rank(d) == 2 ? "unsafe" : "partial") + " declaration " + n);
+        return Expr.cnst(n, List.of());
     }
 
     private Expr inferConst(Expr.Const c, boolean inferOnly) {
