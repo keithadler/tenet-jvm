@@ -1,5 +1,7 @@
 # tenet-jvm
 
+[![CI](https://github.com/keithadler/tenet-jvm/actions/workflows/ci.yml/badge.svg)](https://github.com/keithadler/tenet-jvm/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/keithadler/tenet-jvm)](https://github.com/keithadler/tenet-jvm/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 ![Java 21](https://img.shields.io/badge/Java-21%2B-orange.svg)
 ![Lean 4.34 – 4.37](https://img.shields.io/badge/Lean-4.34%20%E2%80%93%204.37-8a2be2.svg)
@@ -53,9 +55,10 @@ bin/tenet-jvm ../init.ndjson
 | Real projects (arena) | `con-leche`: 27,959 constants, 333 groups | all verified, ≈ 39 s |
 | | `cedar`: 148,832 constants, 1,921 groups | all verified, ≈ 45 s |
 | | `cslib`: 394,284 constants, 4,022 groups | all verified, ≈ 348 s |
-| Lean Kernel Arena | `tutorial`, `bugs`, `corner-cases`, `other`, `perf` (223 tests) | 197 decided tests right (and 24 where either answer is allowed), **0 wrongly accepted, 0 wrongly rejected**, 2 timed out (the two `eta-struct-major-*-no-whnf` corner cases, on which the official kernel does not terminate either) |
-| Mutation tests | 19 targeted corruptions of a valid export, 6 inputs that are not exports, 1 export that must be accepted, 8 checks of the rules that depend on the Lean version and of closed inductive types | all as intended |
+| Lean Kernel Arena | the published suite of 13 December 2026 | all 238 must-accept and must-reject files right on 0.1.8, **0 wrongly accepted, 0 wrongly rejected**, no timeouts. Tests the arena added since then turned up two more bugs, an ill-typed nested argument that was accepted and a huge `Nat.pow` that never finished; 0.1.9 fixes both |
+| Mutation tests | 19 targeted corruptions of a valid export, 6 inputs that are not exports, 6 exports that must be accepted and 4 that must be rejected (each one a past bug), 8 checks of the rules that depend on the Lean version and of closed inductive types | all as intended |
 | | `Mathlib` (Lean 4.34.1 export, 718,577 constants, 6,798 groups) | all verified, 14–19 min over three runs on the laptop (10 GB peak), 30.1 min on the arena's own runner |
+| | `Mathlib` (the arena's current export, 739,167 constants, 7,129 groups) | all verified on 0.1.9, 18 min and a 6.6 GB peak on a GitHub runner |
 | | `navier-stokes-euler` (129,845 constants, 1,614 groups; built and checked in GitHub Actions, since its Lean 4.34.0-rc2 `lake` crashes on the author's macOS) | all verified on 0.1.3, ≈ 421 s, 5.3 GB peak. Version 0.1.2 wrongly rejected one structure here (`CopyPotential`, a universe-level comparison bug found by the arena, fixed in 0.1.3 and now a test) |
 
 Lean 4.35.0-rc4 exports for the Lean libraries, the arena's 4.34.1 exports for the projects and Mathlib; JDK 21, an
@@ -74,7 +77,7 @@ There is nothing to install beyond a JDK.
 
 ```sh
 make            # compiles to out/
-make test       # 16 mutation tests, 6 malformed inputs, and a valid export
+make test       # 19 mutation tests, 6 malformed inputs, and exports that must be accepted or rejected
 ```
 
 `bin/tenet-jvm` is a small launcher that sets sensible JVM options (throughput collector, most of the
@@ -130,7 +133,7 @@ introducing the same auxiliary types the reference kernel does and translating b
 ### What you still have to trust
 
 - **The Java Virtual Machine, the JDK, and this program's source.** Nothing about it is verified. It is
-  tested, which is evidence and not proof, and it is small enough to read: about 3,500 lines in
+  tested, which is evidence and not proof, and it is small enough to read: about 4,200 lines in
   `src/main/java/tenet`.
 - **That the export is of what you meant to check.** The kernel checks that the file is internally valid,
   not that its theorem statements say what their names suggest. A theorem about the wrong definition is
@@ -149,10 +152,11 @@ introducing the same auxiliary types the reference kernel does and translating b
 A kernel that accepts everything would also print "all declarations verified". The evidence that this one
 does not is, in order of strength: the arena's `bugs/` group contains exports of real soundness bugs
 (including some in the official kernel), all of which are rejected; the mutation tests corrupt a valid
-export sixteen different ways and require rejection with the intended reason; and the first run of the
+export nineteen different ways and require rejection with the intended reason; and the first run of the
 arena found three genuine errors in this implementation (two soundness holes and a wrong rejection), which
 are fixed. Two more were found by the mutation tests and by running a pipeline: a crash that exited with the
-"accepted" code, and an empty input that was accepted as a vacuously valid export. Both now fail closed.
+"accepted" code, and an empty input that was accepted as a vacuously valid export. Both now fail closed. The arena keeps finding more as its suite grows: a `Nat.log2` computed by its name (fixed in
+0.1.7), and the nested argument and the huge power above (fixed in 0.1.9). Each fix is a file in `tests/exports`.
 
 ## Other checkers
 
@@ -171,7 +175,7 @@ The arena runs them side by side. A bug found in one is a test for all.
 ```
 src/main/java/tenet/   the kernel (Name, Level, Expr, TypeChecker, InductiveChecker, NestedInductive, Kernel, …)
 bin/tenet-jvm          launcher
-tests/negative.py      16 mutation tests;  tests/exports/ a small valid export
+tests/negative.py      19 mutation tests;  tests/exports/ a valid export and one file per past bug
 tools/arena_check.py   scores the checker against a local copy of the Lean Kernel Arena
 docs/                  design, divergences from the reference kernel, testing, status, arena notes
 ```
